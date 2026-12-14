@@ -785,6 +785,49 @@ class LeaperKimProtocolEngineTest {
     }
 
     @Test
+    fun decodesBothAeonBatteriesFromCapturedBmsPages() {
+        // Captured over BLE on a NOSFET Aeon running 503.0.02.
+        val frames = listOf(
+            // Page 1
+            "DC5A5C533AD1000024F6000226E2000200000E38022B0000015E01A4ACDA07B41F6C000080C8000080808080" +
+                "808001000000808024104C105810571057105710561057105710571057105710561056105610564C2E036A",
+            // Page 2
+            "DC5A5C533AD1000024F6000226E2000200000E3A022B0000015E01A4ACDA07B41F6D000080C8000080808080" +
+                "808002288080648080105610561055105910591059105910591058105810581058105810581057CAEE4EEE",
+            // Page 3
+            "DC5A5C5F3ACB000024F6000226E2000200000E39022B0000015E01A4ACDA07B41F6C000080C8000080808080" +
+                "8080030727077807AF07AA071D08641058105810581058105810571059104C000000001BDC0000EFE8008800" +
+                "00000000BDFFF526D757EE",
+            // Page 5
+            "DC5A5C533AD1000024F6000226E2000200000E39022C0000015E01A4ACDA07B41F6A000080C8000080808080" +
+                "80800500000000802410581059105910591059105810521054105210531053104C10581059105818C8AFAE",
+            // Page 6
+            "DC5A5C533ACB000024F6000226E2000200000E3A022C0000015E01A4ACDA07B41F6D000080C8000080808080" +
+                "808006808080808080105A105A1054105A105A105A105A105A105910591059105A1059105910585DFC80F9",
+            // Page 7
+            "DC5A5C5F3ACB000024F6000226E2000200000E39022C0000015E01A4ACDA07B41F6E000080C8000080808080" +
+                "8080070734075C07B607CA06F50817105910591059105910591058105A104C000000001C170000C2E5008A00" +
+                "00000000BEFFF318EC08D0",
+        )
+        val engine = LeaperKimProtocolEngine()
+        for (frame in frames) {
+            assertNotNull(engine.consume(frame.decodeHex()))
+        }
+
+        val bms = engine.bmsSnapshot()
+        assertEquals("nosfet_5030", bms.profileId)
+        assertEquals("Nosfet Aeon", bms.modelName)
+        assertEquals(listOf(1, 2), bms.batteries.map { it.index })
+        for (battery in bms.batteries) {
+            assertEquals(36, battery.expectedCellCount)
+            assertEquals(1, battery.parallelStrings)
+            assertEquals((1..36).toList(), battery.cells.map { it.index })
+        }
+        assertEquals(4.183, bms.batteries[0].cells.last().voltage, 0.0001)
+        assertEquals(4.184, bms.batteries[1].cells.last().voltage, 0.0001)
+    }
+
+    @Test
     fun recognizesNosfetXenoBmsProfile() {
         val engine = LeaperKimProtocolEngine()
         val page1 = frame(page = 1).apply {
